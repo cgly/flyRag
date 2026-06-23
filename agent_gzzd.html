@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>通航智慧中枢 | 低空飞行合规平台</title>
+    <!-- 字体与图标库 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- ECharts & 扩展3D -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #091426 0%, #0a1a2f 100%);
+            color: #E2E8F0;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+        /* 航空主题背景装饰 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" opacity="0.08"><path fill="none" stroke="%2338bdf8" stroke-width="1.5" d="M200,600 L400,500 L600,550 L800,480 L1000,520"/><circle cx="300" cy="200" r="80" stroke="%23818cf8" fill="none" stroke-width="1"/><polygon points="850,150 870,130 890,150 870,170" fill="%23a78bfa" opacity="0.6"/><path d="M100,400 L150,370 L200,400 L150,430 Z" fill="%2338bdf8" opacity="0.3"/></svg>');
+            background-repeat: repeat;
+            background-size: 400px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .app-container {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* 顶部栏 */
+        .top-bar {
+            background: rgba(10, 20, 40, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #1E2F4B;
+            padding: 0 28px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
+        }
+        .logo-area h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #38BDF8, #A78BFA);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .top-actions { display: flex; gap: 20px; align-items: center; }
+        .top-actions i { font-size: 1.2rem; color: #94A3B8; cursor: pointer; transition: 0.2s; }
+        .top-actions i:hover { color: #38BDF8; }
+        .user-avatar { width: 36px; height: 36px; background: #1E293B; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1.5px solid #38BDF8; }
+
+        .main-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 左侧导航栏 */
+        .sidebar {
+            width: 280px;
+            background: rgba(8, 18, 32, 0.85);
+            backdrop-filter: blur(8px);
+            border-right: 1px solid #1E2F4B;
+            padding: 24px 0;
+            overflow-y: auto;
+        }
+        .nav-group { margin-bottom: 20px; }
+        .nav-group-title {
+            padding: 8px 24px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #5B6E8C;
+            font-weight: 600;
+        }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 24px;
+            margin: 2px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #CBD5E1;
+            font-weight: 500;
+        }
+        .nav-item i { width: 24px; font-size: 1.2rem; }
+        .nav-item.active {
+            background: linear-gradient(95deg, #1E2A47, #0F172A);
+            color: #38BDF8;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            border-left: 3px solid #38BDF8;
+        }
+        .nav-item:hover:not(.active) { background: #1E2F4B; color: #F1F5F9; }
+
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+        }
+
+        .bottom-status {
+            background: #0A1428;
+            border-top: 1px solid #1E2F4B;
+            padding: 6px 24px;
+            font-size: 0.7rem;
+            color: #7E95B0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: rgba(17, 24, 39, 0.85);
+            backdrop-filter: blur(2px);
+            border-radius: 24px;
+            border: 1px solid #2D3E5F;
+            padding: 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+        .card-header {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2D3E5F;
+            padding-bottom: 10px;
+        }
+        .btn-sm {
+            background: #1E2F4B;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 30px;
+            color: #B9D0F0;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-sm:hover { background: #2D4A6E; color: white; }
+        .btn-primary {
+            background: #0E4A6E;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 30px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .btn-primary:hover { background: #1E6A9E; }
+        .tag {
+            background: #1E2F4B;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .kpi-card {
+            background: #0F172A;
+            border-radius: 24px;
+            padding: 20px;
+            border: 1px solid #2D3E5F;
+            text-align: center;
+        }
+        .kpi-number { font-size: 2.3rem; font-weight: 700; color: #38BDF8; }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .data-table th, .data-table td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #1E2F4B;
+            text-align: left;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+        .status-published { background: #14532D; color: #BBF7D0; }
+        .status-draft { background: #854D0E; color: #FEF08A; }
+        .status-offline { background: #7F1D1D; color: #FECACA; }
+        .warning-tag { background: #991B1B; color: #FECACA; padding: 2px 10px; border-radius: 40px; font-size:0.7rem; }
+        .point-cloud-container { background: #030712; border-radius: 20px; height: 280px; margin-top: 12px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .mt-3 { margin-top: 16px; }
+        .mb-2 { margin-bottom: 12px; }
+        .tabs {
+            display: flex;
+            gap: 12px;
+            border-bottom: 1px solid #2D3E5F;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 8px 20px;
+            color: #94A3B8;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .tab-btn.active {
+            color: #38BDF8;
+            border-bottom: 2px solid #38BDF8;
+        }
+        .message-bubble {
+            background: #1E293B;
+            border-radius: 18px;
+            padding: 12px 18px;
+            margin: 12px 0;
+        }
+        textarea, select, input {
+            background: #0F172A;
+            border: 1px solid #2D3E5F;
+            border-radius: 16px;
+            padding: 10px 16px;
+            color: white;
+        }
+
+        /* ---------- 右侧 Agent 聊天面板 ---------- */
+        #chatToggleBtn { position: relative; }
+        .chat-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 420px;
+            max-width: 90vw;
+            height: 100vh;
+            background: rgba(10, 20, 40, 0.96);
+            backdrop-filter: blur(16px);
+            border-left: 1px solid #1E2F4B;
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+        .chat-panel.open { transform: translateX(0); }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 20px;
+            border-bottom: 1px solid #1E2F4B;
+            flex-shrink: 0;
+        }
+        .chat-header .title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #38BDF8, #A78BFA);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .chat-header .title i { color: #38BDF8; -webkit-text-fill-color: #38BDF8; }
+        .chat-close { font-size: 1.1rem; color: #94A3B8; cursor: pointer; transition: 0.2s; }
+        .chat-close:hover { color: #38BDF8; }
+        /* 引用来源 */
+        .chat-sources {
+            margin-top: 8px;
+            font-size: 0.72rem;
+            color: #7E95B0;
+            border-top: 1px dashed #2D3E5F;
+            padding-top: 6px;
+        }
+        .chat-sources .src-tag {
+            display: inline-block;
+            background: #0F172A;
+            border: 1px solid #2D3E5F;
+            border-radius: 10px;
+            padding: 2px 8px;
+            margin: 3px 4px 0 0;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .chat-msg { display: flex; gap: 10px; max-width: 100%; }
+        .chat-msg .avatar {
+            width: 34px; height: 34px; border-radius: 50%;
+            flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 0.9rem;
+        }
+        .chat-msg.user { flex-direction: row-reverse; }
+        .chat-msg.user .avatar { background: #0E4A6E; color: #BAE6FD; }
+        .chat-msg.bot .avatar { background: #1E2A47; color: #A78BFA; border: 1px solid #38BDF8; }
+        .chat-bubble {
+            padding: 11px 15px;
+            border-radius: 16px;
+            line-height: 1.55;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .chat-msg.user .chat-bubble { background: #0E4A6E; color: #fff; border-top-right-radius: 4px; }
+        .chat-msg.bot .chat-bubble { background: #1E293B; color: #E2E8F0; border-top-left-radius: 4px; }
+        .chat-bubble.typing { color: #94A3B8; font-style: italic; }
+        .chat-input-area {
+            border-top: 1px solid #1E2F4B;
+            padding: 14px 16px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            flex-shrink: 0;
+        }
+        .chat-input-area textarea {
+            flex: 1;
+            resize: none;
+            max-height: 120px;
+            border-radius: 18px;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+        .chat-send-btn {
+            background: #0E4A6E;
+            border: none;
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            color: #fff;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: 0.2s;
+        }
+        .chat-send-btn:hover { background: #1E6A9E; }
+        .chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .chat-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.3);
+            z-index: 99;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .chat-overlay.open { opacity: 1; pointer-events: auto; }
+        @media (max-width: 520px) {
+            .chat-panel { width: 100vw; max-width: 100vw; }
+        }
+
+        /* ============ 规章公文 Agent 工作台 ============ */
+        .ra-wrap {
+            display: flex;
+            height: calc(100vh - 160px);
+            min-height: 550px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid #2D3E5F;
+            background: rgba(17, 24, 39, 0.7);
+        }
+        /* 左侧历史对话栏 */
+        .ra-history {
+            width: 260px;
+            min-width: 220px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            background: rgba(10, 18, 32, 0.9);
+            border-right: 1px solid #1E2F4B;
+        }
+        .ra-history-head {
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #1E2F4B;
+        }
+        .ra-history-head .title { font-weight: 600; font-size: 0.85rem; color: #CBD5E1; display: flex; align-items: center; gap: 8px; }
+        .ra-new-btn {
+            background: #1E2F4B; color: #B9D0F0; border: none;
+            padding: 6px 12px; border-radius: 20px; font-size: 0.72rem;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: 0.2s;
+        }
+        .ra-new-btn:hover { background: #2D4A6E; color: #fff; }
+        .ra-history-list { flex: 1; overflow-y: auto; padding: 8px; }
+        .ra-conv-item {
+            padding: 10px; border-radius: 12px; cursor: pointer; margin-bottom: 4px;
+            display: flex; align-items: center; gap: 8px; font-size: 0.82rem;
+            color: #94A3B8; transition: 0.2s;
+        }
+        .ra-conv-item:hover { background: #16243d; }
+        .ra-conv-item.active {
+            background: linear-gradient(95deg, #1E2A47, #0F172A);
+            border-left: 3px solid #38BDF8; color: #38BDF8;
+        }
+        .ra-conv-item .conv-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ra-conv-item .conv-mode { font-size: 0.6rem; padding: 2px 8px; border-radius: 20px; background: #1E2F4B; color: #A78BFA; flex-shrink: 0; }
+        .ra-conv-item .conv-del { flex-shrink: 0; cursor: pointer; opacity: 0.6; }
+        .ra-conv-item .conv-del:hover { color: #FECACA; opacity: 1; }
+        /* 右侧主区 */
+        .ra-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: rgba(15, 23, 42, 0.6); }
+        .ra-tabs { display: flex; gap: 4px; padding: 12px 16px 0; border-bottom: 1px solid #1E2F4B; background: rgba(10, 18, 32, 0.5); flex-shrink: 0; }
+        .ra-tab {
+            background: none; border: none; padding: 8px 16px; font-size: 0.78rem; font-weight: 500;
+            color: #94A3B8; cursor: pointer; border-radius: 8px 8px 0 0;
+            display: flex; align-items: center; gap: 6px; transition: 0.2s; border-bottom: 2px solid transparent;
+        }
+        .ra-tab:hover { color: #CBD5E1; }
+        .ra-tab.active { color: #38BDF8; border-bottom: 2px solid #38BDF8; }
+        .ra-panel-area { flex: 1; overflow: hidden; }
+        .ra-panel { display: flex; flex-direction: column; height: 100%; }
+        .ra-panel-scroll { flex: 1; overflow-y: auto; padding: 16px; }
+        /* 输入条 */
+        .ra-input-bar { padding: 16px; border-top: 1px solid #1E2F4B; background: rgba(10, 18, 32, 0.7); display: flex; gap: 8px; }
+        .ra-input-bar textarea, .ra-input-bar input {
+            flex: 1; padding: 12px 16px; border-radius: 16px; font-size: 0.85rem;
+            background: #0F172A; border: 1px solid #2D3E5F; color: #E2E8F0; resize: none; font-family: inherit;
+        }
+        .ra-send-btn {
+            background: #0E4A6E; color: #fff; border: none; border-radius: 50%;
+            width: 44px; height: 44px; cursor: pointer; flex-shrink: 0; transition: 0.2s;
+        }
+        .ra-send-btn:hover { background: #1E6A9E; }
+        .ra-ghost-btn { background: #1E2F4B; color: #B9D0F0; border: none; border-radius: 20px; padding: 0 16px; cursor: pointer; font-size: 0.82rem; flex-shrink: 0; }
+        .ra-ghost-btn:hover { background: #2D4A6E; color: #fff; }
+        /* 引导空状态 */
+        .ra-empty { text-align: center; padding: 32px 16px; color: #5B6E8C; }
+        .ra-empty .big-icon { font-size: 3rem; opacity: 0.4; margin-bottom: 12px; }
+        .ra-empty p.lead { font-size: 1.05rem; margin-bottom: 6px; color: #94A3B8; }
+        .ra-section-label { font-size: 0.72rem; font-weight: 500; color: #5B6E8C; margin: 0 0 8px; }
+        /* 卡片网格 */
+        .ra-chip {
+            padding: 6px 14px; border-radius: 20px; font-size: 0.72rem; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;
+            background: #0F172A; border: 1px solid #2D3E5F; color: #CBD5E1;
+        }
+        .ra-chip.active { background: rgba(56,189,248,0.2); border-color: #38BDF8; color: #38BDF8; }
+        .ra-quick-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .ra-quick-item {
+            padding: 12px; border-radius: 12px; text-align: left; font-size: 0.85rem; cursor: pointer;
+            background: #0F172A; border: 1px solid #2D3E5F; color: #CBD5E1; transition: 0.2s;
+            display: flex; align-items: flex-start; gap: 8px;
+        }
+        .ra-quick-item:hover { background: #1E2F4B; border-color: #38BDF8; }
+        .ra-card-grid { display: grid; gap: 12px; }
+        .ra-opt-card {
+            padding: 12px; border-radius: 12px; cursor: pointer; transition: 0.2s;
+            background: #0F172A; border: 1px solid #2D3E5F;
+        }
+        .ra-opt-card.active { background: rgba(56,189,248,0.15); border-color: #38BDF8; }
+        .ra-opt-card.active-purple { background: rgba(167,139,250,0.15); border-color: #A78BFA; }
+        .ra-opt-card .opt-name { font-weight: 500; font-size: 0.85rem; color: #CBD5E1; }
+        .ra-opt-card .opt-desc { font-size: 0.72rem; color: #5B6E8C; margin-top: 4px; }
+        /* 规章列表（左右分栏） */
+        .ra-reg-layout { display: flex; height: 100%; }
+        .ra-reg-list { width: 300px; flex-shrink: 0; border-right: 1px solid #1E2F4B; display: flex; flex-direction: column; background: rgba(10,18,32,0.5); }
+        .ra-reg-search { padding: 12px; border-bottom: 1px solid #1E2F4B; }
+        .ra-reg-search .box { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: #0F172A; border: 1px solid #2D3E5F; }
+        .ra-reg-search input { flex: 1; background: transparent; border: none; outline: none; color: #E2E8F0; font-size: 0.82rem; padding: 0; }
+        .ra-reg-items { flex: 1; overflow-y: auto; padding: 8px; }
+        .ra-reg-card { padding: 12px; border-radius: 12px; cursor: pointer; margin-bottom: 8px; background: #0F172A; border: 1px solid #2D3E5F; transition: 0.2s; }
+        .ra-reg-card:hover, .ra-reg-card.active { background: rgba(56,189,248,0.15); }
+        .ra-reg-card .code { font-weight: 500; font-size: 0.85rem; color: #CBD5E1; display: flex; align-items: center; gap: 6px; }
+        .ra-reg-card .rname { font-size: 0.72rem; color: #94A3B8; margin-top: 4px; }
+        .ra-reg-card .meta { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
+        .ra-reg-card .ver { font-size: 0.66rem; padding: 1px 8px; border-radius: 20px; background: #1E2F4B; color: #A78BFA; }
+        .ra-reg-card .date { font-size: 0.66rem; color: #5B6E8C; }
+        /* 消息气泡 */
+        .ra-msg { display: flex; margin: 8px 0; }
+        .ra-msg.user { justify-content: flex-end; }
+        .ra-msg.bot { justify-content: flex-start; }
+        .ra-bubble { max-width: 75%; padding: 12px 16px; border-radius: 18px; font-size: 0.85rem; line-height: 1.6; word-break: break-word; }
+        .ra-msg.user .ra-bubble { background: linear-gradient(135deg, #1E4D6E, #0E3A5C); color: #E2E8F0; border-bottom-right-radius: 4px; }
+        .ra-msg.bot .ra-bubble { background: #1E293B; color: #E2E8F0; border-bottom-left-radius: 4px; }
+        .ra-bubble .reasoning { margin-top: 12px; padding-top: 12px; border-top: 1px solid #2D3E5F; font-size: 0.72rem; color: #5B6E8C; }
+        .ra-bubble .reasoning-step { margin: 3px 0; }
+        .ra-bubble .step-label { color: #38BDF8; }
+        .ra-bubble .ra-srcs { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #2D3E5F; font-size: 0.72rem; color: #7E95B0; }
+        .ra-bubble .ra-srcs .src-tag { display: inline-block; background: #1E2F4B; color: #B9D0F0; padding: 2px 8px; border-radius: 20px; margin: 2px 4px 0 0; }
+        /* 检索来源卡片（可展开原文） */
+        .ra-srcbox { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #2D3E5F; }
+        .ra-srcbox .src-head { font-size: 0.72rem; color: #7E95B0; margin-bottom: 6px; }
+        .ra-src-card { background: #0B1424; border: 1px solid #1E2F4B; border-radius: 10px; margin-top: 6px; overflow: hidden; }
+        .ra-src-card .src-card-head {
+            display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 0.72rem; color: #B9D0F0;
+        }
+        .ra-src-card .src-card-head:hover { background: #16243d; }
+        .ra-src-card .src-card-head .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ra-src-card .src-card-head .src-score { color: #38BDF8; flex-shrink: 0; }
+        .ra-src-card .src-card-head .caret { transition: transform 0.2s; flex-shrink: 0; }
+        .ra-src-card.open .src-card-head .caret { transform: rotate(90deg); }
+        .ra-src-card .src-card-body {
+            display: none; padding: 8px 12px; font-size: 0.74rem; line-height: 1.6; color: #94A3B8;
+            border-top: 1px solid #1E2F4B; max-height: 180px; overflow-y: auto; white-space: pre-wrap;
+        }
+        .ra-src-card.open .src-card-body { display: block; }
+        /* 检索状态提示 */
+        .ra-status { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #94A3B8; font-style: italic; }
+        .ra-status .dot { width: 6px; height: 6px; border-radius: 50%; background: #38BDF8; animation: ra-pulse 1s ease-in-out infinite; }
+        @keyframes ra-pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+        /* 输入框附件按钮 */
+        .ra-attach-btn {
+            background: #1E2F4B; color: #B9D0F0; border: none; border-radius: 50%;
+            width: 44px; height: 44px; cursor: pointer; flex-shrink: 0; transition: 0.2s;
+        }
+        .ra-attach-btn:hover { background: #2D4A6E; color: #fff; }
+        .ra-typing-cursor { display: inline-block; width: 7px; height: 15px; margin-left: 2px; background: #38BDF8; vertical-align: middle; animation: ra-blink 1s steps(2) infinite; }
+        @keyframes ra-blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+        .ra-preview { padding: 24px; border-radius: 16px; background: #fff; color: #000; min-height: 200px; max-height: 360px; overflow: auto; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="top-bar">
+        <div class="logo-area"><h1><i class="fas fa-plane"></i>中国飞龙 · 低空智航平台</h1></div>
+        <div class="top-actions"><i class="fas fa-comment-dots" id="chatToggleBtn" title="智能助手"></i><i class="fas fa-bell"></i><i class="fas fa-cog"></i><div class="user-avatar"><i class="fas fa-user-astronaut"></i></div></div>
+    </div>
+    <div class="main-layout">
+        <div class="sidebar" id="sidebar">
+            <div class="nav-group"><div class="nav-group-title">核心驾驶舱</div><div class="nav-item" data-menu="cockpit"><i class="fas fa-chalkboard-user"></i> 领导驾驶舱</div></div>
+            <div class="nav-group"><div class="nav-group-title">智能体平台</div><div class="nav-item" data-menu="regulationAgent"><i class="fas fa-gavel"></i> 规章公文Agent</div><div class="nav-item" data-menu="envAgent"><i class="fas fa-cloud-sun"></i> 环境感知Agent</div><div class="nav-item" data-menu="dataAgent"><i class="fas fa-database"></i> 数据治理Agent</div></div>
+            <div class="nav-group"><div class="nav-group-title">业务中心</div><div class="nav-item" data-menu="ruleLibrary"><i class="fas fa-book-open"></i> 规章资源库管理</div><div class="nav-item" data-menu=""><i class="fas fa-gavel"></i> 航线管理</div></div>
+            <div class="nav-group"><div class="nav-group-title">系统管理</div><div class="nav-item" data-menu="userMgr"><i class="fas fa-users"></i> 用户管理</div><div class="nav-item" data-menu="permMgr"><i class="fas fa-key"></i> 权限管理</div><div class="nav-item" data-menu="logMgr"><i class="fas fa-history"></i> 日志管理</div></div>
+        </div>
+        <div class="content-area" id="mainContent"></div>
+    </div>
+    <div class="bottom-status"><span><i class="fas fa-chart-line"></i> 通航数字孪生 | 实时净空监视</span><span><i class="fas fa-shield-alt"></i> 智能联动引擎 · 合规保障等级 A+</span></div>
+</div>
+
+<!-- ===== 右侧 Agent 聊天面板 ===== -->
+<div class="chat-overlay" id="chatOverlay"></div>
+<div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+        <div class="title"><i class="fas fa-robot"></i> 低空智航助手</div>
+        <i class="fas fa-times chat-close" id="chatCloseBtn" title="关闭"></i>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+        <textarea id="chatInput" rows="1" placeholder="向智能助手提问，Enter 发送 / Shift+Enter 换行..."></textarea>
+        <button class="chat-send-btn" id="chatSendBtn" title="发送"><i class="fas fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    // ---------- 后端 API 全局配置 ----------
+    const API_BASE = 'http://localhost:8000';
+    const CHAT_API_URL = API_BASE + '/api/chat';
+    const KB_UPLOAD_URL = API_BASE + '/api/kb/upload';
+    const KB_DOCS_URL = API_BASE + '/api/kb/docs';
+
+    // ---------- 全局规章数据 ----------
+    let regulationsData = [
+        { id: 1, name: "CCAR-91 (一般运行规则)", version: "R5", effectiveDate: "2025-01-01", status: "published" },
+        { id: 2, name: "CCAR-135 (小型商业运输)", version: "R4", effectiveDate: "2024-07-15", status: "published" },
+        { id: 3, name: "CCAR-136 (特殊运营)", version: "R2", effectiveDate: "2025-03-20", status: "draft" },
+        { id: 4, name: "行业电报2026-05号 无人机适航", version: "新发", effectiveDate: "2026-05-01", status: "published" },
+        { id: 5, name: "AC-91-32 无人机云系统指南", version: "试行", effectiveDate: "2026-02-10", status: "offline" }
+    ];
+
+    function getStatusInfo(status) {
+        if (status === 'published') return { text: '已发布', class: 'status-published' };
+        if (status === 'draft') return { text: '草稿', class: 'status-draft' };
+        return { text: '已下架', class: 'status-offline' };
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // 渲染规章资源库表格
+    function renderRegulationsTable(data) {
+        if (!data || data.length === 0) {
+            return `<div class="message-bubble">暂无规章数据，请点击“上传规章”添加。</div>`;
+        }
+        let html = `<table class="data-table">
+            <thead>
+                <tr><th>序号</th><th>规章名称</th><th>版本</th><th>生效日期</th><th>当前状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>`;
+        data.forEach((item, idx) => {
+            const statusObj = getStatusInfo(item.status);
+            html += `<tr data-id="${item.id}">
+                <td>${idx + 1}</td>
+                <td>${escapeHtml(item.name)}</td>
+                <td>${escapeHtml(item.version)}</td>
+                <td>${escapeHtml(item.effectiveDate)}</td>
+                <td><span class="status-badge ${statusObj.class}">${statusObj.text}</span></td>
+                <td class="action-group" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    ${item.status === 'draft' ? `<button class="btn-sm action-publish" data-id="${item.id}">发布</button>` : 
+                      (item.status === 'published' ? `<button class="btn-sm action-offline" data-id="${item.id}">下架</button>` : '')}
+                    <button class="btn-sm action-preview" data-id="${item.id}">预览</button>
+                    <button class="btn-sm action-download" data-id="${item.id}">下载</button>
+                </td>
+            </tr>`;
+        });
+        html += `</tbody></table>`;
+        return html;
+    }
+
+    // 刷新规章资源库界面（带检索）
+    let currentRegFilter = '';
+    function refreshRuleLibraryUI() {
+        const container = document.getElementById('regTableContainer');
+        if (!container) return;
+        const filtered = currentRegFilter ? regulationsData.filter(item => item.name.toLowerCase().includes(currentRegFilter)) : regulationsData;
+        container.innerHTML = renderRegulationsTable(filtered);
+        attachRuleTableEvents();
+    }
+
+    // 绑定表格内按钮事件
+    function attachRuleTableEvents() {
+        // 发布
+        document.querySelectorAll('.action-publish').forEach(btn => {
+            btn.removeEventListener('click', publishHandler);
+            btn.addEventListener('click', publishHandler);
+        });
+        // 下架
+        document.querySelectorAll('.action-offline').forEach(btn => {
+            btn.removeEventListener('click', offlineHandler);
+            btn.addEventListener('click', offlineHandler);
+        });
+        // 预览
+        document.querySelectorAll('.action-preview').forEach(btn => {
+            btn.removeEventListener('click', previewHandler);
+            btn.addEventListener('click', previewHandler);
+        });
+        // 下载
+        document.querySelectorAll('.action-download').forEach(btn => {
+            btn.removeEventListener('click', downloadHandler);
+            btn.addEventListener('click', downloadHandler);
+        });
+    }
+
+    function publishHandler(e) {
+        const id = parseInt(e.currentTarget.getAttribute('data-id'));
+        const item = regulationsData.find(r => r.id === id);
+        if (item && item.status === 'draft') {
+            item.status = 'published';
+            refreshRuleLibraryUI();
+            alert(`《${item.name}》已发布，状态变更为“已发布”。`);
+        } else {
+            alert('只有草稿状态的规章可以发布。');
+        }
+    }
+
+    function offlineHandler(e) {
+        const id = parseInt(e.currentTarget.getAttribute('data-id'));
+        const item = regulationsData.find(r => r.id === id);
+        if (item && item.status === 'published') {
+            item.status = 'offline';
+            refreshRuleLibraryUI();
+            alert(`《${item.name}》已下架，状态变更为“已下架”。`);
+        } else {
+            alert('只有已发布状态的规章可以下架。');
+        }
+    }
+
+    function previewHandler(e) {
+        const id = parseInt(e.currentTarget.getAttribute('data-id'));
+        const item = regulationsData.find(r => r.id === id);
+        if (item) {
+            alert(`预览规章：${item.name}\n版本：${item.version}\n生效日期：${item.effectiveDate}\n内容摘要：涉及通航运行规范，具体条款详见正式文件。`);
+        }
+    }
+
+    function downloadHandler(e) {
+        const id = parseInt(e.currentTarget.getAttribute('data-id'));
+        const item = regulationsData.find(r => r.id === id);
+        if (item) {
+            alert(`正在下载《${item.name}.pdf》... (模拟下载)`);
+        }
+    }
+
+    // 规章资源库主界面
+    function renderRuleLibrary() {
+        return `
+        <div class="card">
+            <div class="card-header">
+                <span><i class="fas fa-database"></i> 知识库文档（向量库）</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button id="kbRefreshBtn" class="btn-sm"><i class="fas fa-rotate"></i> 刷新</button>
+                    <button id="uploadRegBtn" class="btn-primary"><i class="fas fa-upload"></i> 上传文档(txt/pdf)</button>
+                    <input type="file" id="kbFileInput" accept=".txt,.pdf" style="display:none;">
+                </div>
+            </div>
+            <div class="flex-between mb-2">
+                <input type="text" id="searchKbInput" placeholder="按文件名检索..." style="background:#0F172A;border-radius:40px;padding:8px 16px; width:260px;">
+                <button id="searchKbBtn" class="btn-sm"><i class="fas fa-search"></i> 检索</button>
+            </div>
+            <div id="kbTableContainer">
+                <div class="message-bubble">正在加载知识库文档...</div>
+            </div>
+            <div id="uploadMessage" class="mt-3" style="display:none;"></div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span><i class="fas fa-book-open"></i> 规章资源库（示例数据）</span>
+            </div>
+            <div class="flex-between mb-2">
+                <input type="text" id="searchRegInput" class="qa-input" placeholder="按规章名称检索..." style="background:#0F172A;border-radius:40px;padding:8px 16px; width:260px;">
+                <button id="searchRegBtn" class="btn-sm"><i class="fas fa-search"></i> 检索</button>
+            </div>
+            <div id="regTableContainer">
+                ${renderRegulationsTable(regulationsData)}
+            </div>
+        </div>
+        `;
+    }
+
+    // ---------- 知识库（真实后端）相关 ----------
+    let kbDocsCache = [];
+    let currentKbFilter = '';
+
+    function renderKbTable(docs) {
+        if (!docs || docs.length === 0) {
+            return `<div class="message-bubble">${currentKbFilter ? '没有匹配的文档。' : '知识库为空，请点击“上传文档(txt/pdf)”添加。'}</div>`;
+        }
+        let html = `<table class="data-table">
+            <thead><tr><th>序号</th><th>文件名</th><th>切片数</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>`;
+        docs.forEach((d, idx) => {
+            html += `<tr>
+                <td>${idx + 1}</td>
+                <td><i class="fas fa-file-lines" style="color:#38BDF8"></i> ${escapeHtml(d.filename)}</td>
+                <td>${d.chunks}</td>
+                <td><span class="status-badge status-published">已向量化</span></td>
+                <td><button class="btn-sm kb-del" data-id="${d.doc_id}"><i class="fas fa-trash"></i> 删除</button></td>
+            </tr>`;
+        });
+        html += `</tbody></table>`;
+        return html;
+    }
+
+    function refreshKbTableUI() {
+        const container = document.getElementById('kbTableContainer');
+        if (!container) return;
+        const filtered = currentKbFilter
+            ? kbDocsCache.filter(d => (d.filename || '').toLowerCase().includes(currentKbFilter))
+            : kbDocsCache;
+        container.innerHTML = renderKbTable(filtered);
+        container.querySelectorAll('.kb-del').forEach(btn => {
+            btn.addEventListener('click', () => deleteKbDoc(btn.getAttribute('data-id')));
+        });
+    }
+
+    async function loadKbDocs() {
+        const container = document.getElementById('kbTableContainer');
+        try {
+            const resp = await fetch(KB_DOCS_URL);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            kbDocsCache = data.documents || [];
+            refreshKbTableUI();
+        } catch (err) {
+            if (container) container.innerHTML = `<div class="message-bubble" style="background:#331A1A;"><i class="fas fa-triangle-exclamation"></i> 无法连接后端(${escapeHtml(err.message)})，请确认服务已在 ${API_BASE} 启动。</div>`;
+        }
+    }
+
+    async function deleteKbDoc(docId) {
+        if (!confirm('确定从知识库删除该文档？删除后其向量将一并移除。')) return;
+        try {
+            const resp = await fetch(KB_DOCS_URL + '/' + docId, { method: 'DELETE' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            await loadKbDocs();
+        } catch (err) {
+            alert('删除失败：' + err.message);
+        }
+    }
+
+    // 规章资源库事件绑定
+    function initRuleLibraryEvents() {
+        // ===== 真实知识库：上传 / 检索 / 列表 =====
+        const kbFileInput = document.getElementById('kbFileInput');
+        const uploadBtn = document.getElementById('uploadRegBtn');
+        const kbRefreshBtn = document.getElementById('kbRefreshBtn');
+        const searchKbInput = document.getElementById('searchKbInput');
+        const searchKbBtn = document.getElementById('searchKbBtn');
+        const msgDiv = document.getElementById('uploadMessage');
+
+        const performKbSearch = () => {
+            currentKbFilter = searchKbInput?.value.trim().toLowerCase() || '';
+            refreshKbTableUI();
+        };
+        searchKbBtn?.addEventListener('click', performKbSearch);
+        searchKbInput?.addEventListener('keyup', (e) => { if (e.key === 'Enter') performKbSearch(); });
+        kbRefreshBtn?.addEventListener('click', loadKbDocs);
+
+        // 真实上传 txt 到后端向量库
+        uploadBtn?.addEventListener('click', () => kbFileInput?.click());
+        kbFileInput?.addEventListener('change', async () => {
+            const file = kbFileInput.files[0];
+            if (!file) return;
+            const orig = uploadBtn.innerHTML;
+            uploadBtn.disabled = true;
+            const isPdf = file.name.toLowerCase().endsWith('.pdf');
+            uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (isPdf ? '解析PDF中...' : '上传中...');
+            try {
+                const form = new FormData();
+                form.append('file', file);
+                const resp = await fetch(KB_UPLOAD_URL, { method: 'POST', body: form });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+                if (msgDiv) {
+                    msgDiv.style.display = 'block';
+                    msgDiv.innerHTML = `<div class="message-bubble"><i class="fas fa-check-circle"></i> ${escapeHtml(data.message || (file.name + ' 已入库'))}</div>`;
+                    setTimeout(() => { msgDiv.style.display = 'none'; }, 4000);
+                }
+                await loadKbDocs();
+            } catch (err) {
+                if (msgDiv) {
+                    msgDiv.style.display = 'block';
+                    msgDiv.innerHTML = `<div class="message-bubble" style="background:#331A1A;"><i class="fas fa-triangle-exclamation"></i> 上传失败：${escapeHtml(err.message)}</div>`;
+                }
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = orig;
+                kbFileInput.value = '';
+            }
+        });
+
+        // 首次加载真实文档列表
+        loadKbDocs();
+
+        // ===== 示例规章表（保留原有演示数据与检索） =====
+        const searchInput = document.getElementById('searchRegInput');
+        const searchBtn = document.getElementById('searchRegBtn');
+        const performSearch = () => {
+            currentRegFilter = searchInput?.value.trim().toLowerCase() || '';
+            refreshRuleLibraryUI();
+        };
+        searchBtn?.addEventListener('click', performSearch);
+        searchInput?.addEventListener('keyup', (e) => { if (e.key === 'Enter') performSearch(); });
+
+        attachRuleTableEvents();
+    }
+
+    // ---------- 以下为其他模块（保持不变） ----------
+    const contentDiv = document.getElementById('mainContent');
+    
+    function renderCockpit() {
+        setTimeout(() => {
+            const chartDom = document.getElementById('trendChart');
+            if(chartDom) echarts.init(chartDom).setOption({ tooltip: { trigger: 'axis' }, xAxis: { data: ['1月','2月','3月','4月','5月','6月'], axisLabel: { color:'#94A3B8' } }, yAxis: { name:'飞行小时(万)' }, series: [{ type:'line', data:[32,35,41,47,55,62], smooth:true, lineStyle:{ color:'#38BDF8' }, areaStyle:{ opacity:0.2 } }] });
+            const pieDom = document.getElementById('compliancePie');
+            if(pieDom) echarts.init(pieDom).setOption({ legend: { textStyle:{ color:'#CBD5E1' } }, series: [{ type:'pie', radius:'55%', data: [{ name:'合规飞行', value:87 },{ name:'调查中', value:13 }], label:{ color:'#fff' } }] });
+            const barDom = document.getElementById('airportBar');
+            if(barDom) echarts.init(barDom).setOption({ xAxis: { data:['华北','华东','中南','西南','西北'], axisLabel:{ rotate:30, color:'#94A3B8' } }, yAxis: {}, series: [{ type:'bar', data:[1240,2100,1830,970,650], itemStyle: { borderRadius:[8,8,0,0], color:'#A78BFA' } }] });
+        }, 50);
+        return `
+            <div class="kpi-grid">
+                <div class="kpi-card"><i class="fas fa-plane" style="font-size:1.8rem; color:#38BDF8"></i><div class="kpi-number">187</div><div>通航机型数量</div><small>同比+12%</small></div>
+                <div class="kpi-card"><i class="fas fa-chart-line"></i><div class="kpi-number">6.2w</div><div>年累计飞行小时</div><small>较去年+8.5%</small></div>
+                <div class="kpi-card"><i class="fas fa-shield-virus"></i><div class="kpi-number">98.3%</div><div>规章符合率</div><small>领先行业基准</small></div>
+                <div class="kpi-card"><i class="fas fa-map-marked-alt"></i><div class="kpi-number">34.2%</div><div>低空航线利用率</div><small>空域效能提升</small></div>
+            </div>
+            <div class="card"><div class="card-header">📈 通航飞行活动趋势 <span class="tag">领导驾驶舱</span></div><div id="trendChart" style="height: 280px;"></div></div>
+            <div style="display: flex; gap: 24px; flex-wrap: wrap;"><div class="card" style="flex:1"><div class="card-header">合规飞行通过率</div><div id="compliancePie" style="height: 240px;"></div></div><div class="card" style="flex:1"><div class="card-header">区域起降热点</div><div id="airportBar" style="height: 240px;"></div></div></div>
+            <div class="card"><div class="card-header">📢 通航领导关注动态</div><div><i class="fas fa-rss"></i> 民航局发布《低空飞行服务保障新规》<br><i class="fas fa-chart-simple"></i> 第二季度通航安全运行报告发布<br><i class="fas fa-warning"></i> 重点机场净空管理新规提示</div></div>
+        `;
+    }
+    
+    // ============ 规章公文 Agent 工作台（复刻 React 版布局，问答接 DeepSeek 后端）============
+    const RA = {
+        conversations: [
+            {
+                id: 1001,
+                title: 'CCAR-91部适航性责任条款解读',
+                mode: 'regulations',
+                messages: [
+                    { role: 'user', content: '请详细解读CCAR-91.303条款中关于航空器适航性责任的具体要求', timestamp: '' },
+                    {
+                        role: 'assistant',
+                        content: '<b>📜 CCAR-91.303 适航性责任条款解读</b><br><br><b>条款原文要点：</b>航空器所有人或运营人对保持航空器的适航性状态负责，必须按照民航局批准的持续适航方案进行维护。<br><br><b>🔑 核心要求：</b><br>1. 航空器必须始终持有有效的适航证<br>2. 所有维修工作须由持照维修人员执行<br>3. 时寿件到期必须更换，不得超期使用<br>4. 完成所有适用的适航指令(AD)<br>5. 建立并保存完整的维修记录<br><br><b>💡 合规建议：</b>建议建立电子化维修管理系统，设置时寿件预警提醒，定期开展适航状态自查。',
+                        reasoning: '<div class="reasoning-step"><span class="step-label">🔍 步骤1：</span>检索CCAR-91部R5版本，定位第303条适航性责任条款原文。</div><div class="reasoning-step"><span class="step-label">⚖️ 步骤2：</span>分析近年适航监察中发现的高频问题，归纳常见违规情形。</div><div class="reasoning-step"><span class="step-label">✅ 步骤3：</span>整理条款解读与合规建议，形成完整答复。</div>',
+                        timestamp: ''
+                    }
+                ]
+            }
+        ],
+        currentConvId: 1001,
+        currentMode: 'rules',       // rules | regulations | typeset | decision
+        isChatMode: false,
+        streaming: false,
+        // 排版/决策面板的临时选择状态
+        typesetTemplate: 'contract',
+        typesetText: '',
+        typesetPreview: null,
+        decisionData: '',
+        decisionType: '',
+        regSelected: null,
+        regSearch: '',
+        rulesCategory: null,
+    };
+
+    const RA_MODE_LABELS = { rules: '综合问答', regulations: '规章制度', typeset: '智能排版', decision: '辅助决策' };
+    const RA_MODE_ICONS = { rules: 'fa-comments', regulations: 'fa-scroll', typeset: 'fa-file-lines', decision: 'fa-brain' };
+
+    const RA_REGULATIONS = [
+        { code: 'CCAR-91', name: '一般运行规则', version: 'R5', date: '2025-01-01' },
+        { code: 'CCAR-135', name: '小型商业运输', version: 'R4', date: '2024-07-15' },
+        { code: 'CCAR-136', name: '特殊运营', version: 'R2', date: '2025-03-20' },
+        { code: 'CCAR-61', name: '驾驶员执照', version: 'R6', date: '2024-01-01' },
+        { code: 'CCAR-67', name: '体检合格证', version: 'R3', date: '2024-06-01' },
+        { code: 'AC-91-32', name: '无人机云系统指南', version: '试行', date: '2026-02-10' },
+    ];
+    const RA_QUICK_QUESTIONS = [
+        '飞行员体检合格证分为几类？有效期是多久？',
+        'CCAR-91、135、136部的适用范围有什么区别？',
+        '无人机驾驶员需要什么资质？',
+        '通航企业运行合格审定流程是怎样的？',
+        '航空器适航性责任由谁承担？',
+        '私照、商照、航线运输执照有什么区别？',
+    ];
+    const RA_TEMPLATES = [
+        { id: 'contract', name: '合同模板', icon: 'fa-file-circle-check', desc: '商务合同、协议文档' },
+        { id: 'manual', name: '运行手册', icon: 'fa-book-open', desc: 'CCAR-91/135手册' },
+        { id: 'checklist', name: '检查单', icon: 'fa-circle-check', desc: '飞行前检查单' },
+        { id: 'training', name: '训练大纲', icon: 'fa-scroll', desc: '飞行员培训文档' },
+    ];
+    const RA_DATA_SOURCES = [
+        { id: 'flight', name: '飞行数据', icon: 'fa-arrow-trend-up', desc: '飞行小时、架次统计' },
+        { id: 'compliance', name: '合规数据', icon: 'fa-circle-check', desc: '规章符合率分析' },
+        { id: 'safety', name: '安全数据', icon: 'fa-triangle-exclamation', desc: '安全隐患、事故征候' },
+        { id: 'obstacle', name: '障碍物数据', icon: 'fa-chart-column', desc: '净空监测数据' },
+    ];
+    const RA_ANALYSIS_TYPES = [
+        { id: 'trend', name: '趋势分析', desc: '分析数据变化趋势' },
+        { id: 'risk', name: '风险评估', desc: '识别潜在风险点' },
+        { id: 'compare', name: '对比分析', desc: '多维度数据对比' },
+        { id: 'predict', name: '预测分析', desc: '基于历史数据预测' },
+    ];
+
+    function raCurrentConv() { return RA.conversations.find(c => c.id === RA.currentConvId); }
+
+    // ---- 顶层渲染：历史栏 + 主区 ----
+    function renderRegulationAgent() {
+        return `<div class="ra-wrap">
+            <div class="ra-history">
+                <div class="ra-history-head">
+                    <span class="title"><i class="fas fa-clock-rotate-left"></i> 历史对话</span>
+                    <button class="ra-new-btn" id="raNewBtn"><i class="fas fa-plus"></i> 新建</button>
+                </div>
+                <div class="ra-history-list" id="raHistoryList"></div>
+            </div>
+            <div class="ra-main">
+                <div class="ra-tabs" id="raTabs"></div>
+                <div class="ra-panel-area" id="raPanelArea"></div>
+            </div>
+        </div>`;
+    }
+
+    function raRenderHistory() {
+        const list = document.getElementById('raHistoryList');
+        if (!list) return;
+        if (!RA.conversations.length) {
+            list.innerHTML = `<div class="ra-empty"><i class="fas fa-comment-dots big-icon"></i><p class="text-sm">暂无对话记录</p></div>`;
+            return;
+        }
+        list.innerHTML = RA.conversations.map(conv => `
+            <div class="ra-conv-item ${conv.id === RA.currentConvId ? 'active' : ''}" data-id="${conv.id}">
+                <i class="fas fa-message" style="font-size:0.7rem;flex-shrink:0;"></i>
+                <span class="conv-title">${escapeHtml(conv.title)}</span>
+                <span class="conv-mode">${RA_MODE_LABELS[conv.mode]}</span>
+                ${RA.conversations.length > 1 ? `<i class="fas fa-times conv-del" data-del="${conv.id}"></i>` : ''}
+            </div>`).join('');
+        list.querySelectorAll('.ra-conv-item').forEach(el => {
+            el.addEventListener('click', () => raSwitchConv(parseInt(el.getAttribute('data-id'))));
+        });
+        list.querySelectorAll('.conv-del').forEach(el => {
+            el.addEventListener('click', (e) => { e.stopPropagation(); raDeleteConv(parseInt(el.getAttribute('data-del'))); });
+        });
+    }
+
+    function raRenderTabs() {
+        const tabs = document.getElementById('raTabs');
+        if (!tabs) return;
+        tabs.innerHTML = Object.keys(RA_MODE_LABELS).map(mode => `
+            <button class="ra-tab ${RA.currentMode === mode ? 'active' : ''}" data-mode="${mode}">
+                <i class="fas ${RA_MODE_ICONS[mode]}"></i> ${RA_MODE_LABELS[mode]}
+            </button>`).join('');
+        tabs.querySelectorAll('.ra-tab').forEach(btn => {
+            btn.addEventListener('click', () => raChangeMode(btn.getAttribute('data-mode')));
+        });
+    }
+
+    // ---- 主面板路由：聊天态 vs 功能面板 ----
+    function raRenderPanelArea() {
+        const area = document.getElementById('raPanelArea');
+        if (!area) return;
+        const conv = raCurrentConv();
+        if (RA.isChatMode && conv && conv.messages.length > 0) {
+            raRenderChat(area);
+        } else {
+            if (RA.currentMode === 'rules') raRenderRulesPanel(area);
+            else if (RA.currentMode === 'regulations') raRenderRegulationsPanel(area);
+            else if (RA.currentMode === 'typeset') raRenderTypesetPanel(area);
+            else if (RA.currentMode === 'decision') raRenderDecisionPanel(area);
+        }
+    }
+
+    // ---- 聊天态消息流 ----
+    function raRenderChat(area) {
+        const conv = raCurrentConv();
+        const msgsHtml = conv.messages.map(m => raBubbleHtml(m)).join('');
+        area.innerHTML = `<div class="ra-panel">
+            <div class="ra-panel-scroll" id="raMsgScroll">${msgsHtml}</div>
+            <div class="ra-input-bar">
+                <input type="text" id="raChatInput" placeholder="继续输入...">
+                <button class="ra-ghost-btn" id="raBackBtn">返回</button>
+                <button class="ra-send-btn" id="raChatSend"><i class="fas fa-arrow-up"></i></button>
+            </div>
+        </div>`;
+        const input = document.getElementById('raChatInput');
+        const send = () => { const v = input.value.trim(); if (v) { input.value = ''; raSendMessage(v); } };
+        document.getElementById('raChatSend').addEventListener('click', send);
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+        document.getElementById('raBackBtn').addEventListener('click', () => { RA.isChatMode = false; raRenderPanelArea(); });
+        raBindSourceToggles();
+        raScrollChat();
+    }
+
+    function raBubbleHtml(m) {
+        const cls = m.role === 'user' ? 'user' : 'bot';
+        let inner = m.content || '';
+        if (m.reasoning) inner += `<div class="reasoning">${m.reasoning}</div>`;
+        if (m.sources && m.sources.length) {
+            const cards = m.sources.map((s, i) => {
+                const score = s.score != null ? `<span class="src-score">相似度 ${s.score}</span>` : '';
+                const snippet = s.snippet ? escapeHtml(s.snippet) : '（无原文片段）';
+                return `<div class="ra-src-card" data-src-idx="${i}">
+                    <div class="src-card-head">
+                        <i class="fas fa-chevron-right caret"></i>
+                        <i class="fas fa-file-lines"></i>
+                        <span class="fname">${escapeHtml(s.filename || '未知来源')}${s.chunk_index != null ? ' · 片段#' + s.chunk_index : ''}</span>
+                        ${score}
+                    </div>
+                    <div class="src-card-body">${snippet}</div>
+                </div>`;
+            }).join('');
+            inner += `<div class="ra-srcbox"><div class="src-head"><i class="fas fa-quote-left"></i> 命中 ${m.sources.length} 条知识库来源（点击展开原文）</div>${cards}</div>`;
+        }
+        return `<div class="ra-msg ${cls}"><div class="ra-bubble">${inner}</div></div>`;
+    }
+
+    // 来源卡片展开/收起（事件委托，绑定在滚动容器上，避免重渲染丢失监听）
+    function raBindSourceToggles() {
+        const scroll = document.getElementById('raMsgScroll');
+        if (!scroll || scroll.dataset.srcBound) return;
+        scroll.dataset.srcBound = '1';
+        scroll.addEventListener('click', (e) => {
+            const head = e.target.closest('.src-card-head');
+            if (head && scroll.contains(head)) head.parentElement.classList.toggle('open');
+        });
+    }
+
+    function raScrollChat() {
+        const s = document.getElementById('raMsgScroll');
+        if (s) s.scrollTop = s.scrollHeight;
+    }
+
+    // ---- 综合问答面板 ----
+    function raRenderRulesPanel(area) {
+        const cats = [
+            { id: 'medical', name: '体检' }, { id: 'license', name: '执照' },
+            { id: 'operation', name: '运行' }, { id: 'aircraft', name: '航空器' },
+            { id: 'safety', name: '安全' }, { id: 'drone', name: '无人机' },
+        ];
+        const chips = `<button class="ra-chip ${RA.rulesCategory === null ? 'active' : ''}" data-cat=""><i class="fas fa-sparkles"></i> 全部</button>` +
+            cats.map(c => `<button class="ra-chip ${RA.rulesCategory === c.id ? 'active' : ''}" data-cat="${c.id}">${c.name}</button>`).join('');
+        const quick = RA_QUICK_QUESTIONS.map(q => `
+            <button class="ra-quick-item" data-q="${escapeHtml(q)}">
+                <i class="fas fa-sparkles" style="margin-top:3px;color:#A78BFA;flex-shrink:0;"></i><span>${escapeHtml(q)}</span>
+            </button>`).join('');
+        area.innerHTML = `<div class="ra-panel">
+            <div class="ra-panel-scroll">
+                <div class="ra-empty">
+                    <i class="fas fa-comments big-icon"></i>
+                    <p class="lead">💬 综合问答模式</p>
+                    <p class="text-sm">基于知识库内容，为您提供精准法规解答</p>
+                </div>
+                <p class="ra-section-label">选择问题分类</p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">${chips}</div>
+                <p class="ra-section-label">常见问题</p>
+                <div class="ra-quick-grid">${quick}</div>
+            </div>
+            <div class="ra-input-bar">
+                <input type="file" id="raRulesFile" accept=".txt,.pdf" style="display:none;">
+                <button class="ra-attach-btn" id="raRulesAttach" title="上传 txt/pdf 进知识库"><i class="fas fa-paperclip"></i></button>
+                <textarea id="raRulesInput" rows="2" placeholder="输入您的问题，或点击左侧附件上传 txt/pdf 进知识库..."></textarea>
+                <button class="ra-send-btn" id="raRulesSend"><i class="fas fa-arrow-up"></i></button>
+            </div>
+        </div>`;
+        area.querySelectorAll('.ra-chip').forEach(btn => btn.addEventListener('click', () => {
+            RA.rulesCategory = btn.getAttribute('data-cat') || null; raRenderPanelArea();
+        }));
+        area.querySelectorAll('.ra-quick-item').forEach(btn => btn.addEventListener('click', () => raSendMessage(btn.getAttribute('data-q'))));
+        const input = document.getElementById('raRulesInput');
+        const send = () => { const v = input.value.trim(); if (v) { input.value = ''; raSendMessage(v); } };
+        document.getElementById('raRulesSend').addEventListener('click', send);
+        input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+        // 附件上传进知识库
+        const fileInput = document.getElementById('raRulesFile');
+        document.getElementById('raRulesAttach').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', () => { const f = fileInput.files[0]; if (f) raUploadDoc(f); fileInput.value = ''; });
+    }
+
+    // 上传 txt/pdf 进知识库，并在对话流里反馈结果
+    async function raUploadDoc(file) {
+        const lname = file.name.toLowerCase();
+        if (!lname.endsWith('.txt') && !lname.endsWith('.pdf')) { alert('目前仅支持 .txt 或 .pdf 文件'); return; }
+        RA.isChatMode = true;
+        let conv = raCurrentConv();
+        if (!conv || (conv.messages.length > 0 && conv.mode !== RA.currentMode)) {
+            const id = Date.now();
+            conv = { id, title: '文档：' + file.name, mode: RA.currentMode, messages: [] };
+            RA.conversations.unshift(conv); RA.currentConvId = id;
+        }
+        conv.messages.push({ role: 'user', content: `<i class="fas fa-paperclip"></i> 上传文档：${escapeHtml(file.name)}`, timestamp: '' });
+        const parseHint = lname.endsWith('.pdf') ? '正在解析 PDF（首次较慢）、切分并向量化入库...' : '正在解析、切分并向量化入库...';
+        const botMsg = { role: 'assistant', content: `<div class="ra-status"><span class="dot"></span>${parseHint}</div>`, timestamp: '' };
+        conv.messages.push(botMsg);
+        raRenderHistory(); raRenderPanelArea();
+        try {
+            const form = new FormData();
+            form.append('file', file);
+            const resp = await fetch(KB_UPLOAD_URL, { method: 'POST', body: form });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+            botMsg.content = `<b>✅ 入库成功</b><br>《${escapeHtml(data.filename)}》已切分为 <b>${data.chunks}</b> 个片段并完成向量化。现在可以直接就该文档内容提问了。`;
+            raRenderPanelArea();
+        } catch (err) {
+            botMsg.content = `<span style="color:#FECACA;">❌ 上传失败：${escapeHtml(err.message)}。请确认后端已在 ${API_BASE} 启动。</span>`;
+            raRenderPanelArea();
+        }
+    }
+
+    // ---- 规章制度面板（左右分栏）----
+    function raRenderRegulationsPanel(area) {
+        const kw = RA.regSearch.toLowerCase();
+        const filtered = RA_REGULATIONS.filter(r => r.code.toLowerCase().includes(kw) || r.name.includes(RA.regSearch));
+        const listHtml = filtered.map(r => `
+            <div class="ra-reg-card ${RA.regSelected === r.code ? 'active' : ''}" data-code="${r.code}">
+                <div class="code"><i class="fas fa-book-open" style="color:#38BDF8"></i> ${r.code}</div>
+                <div class="rname">${r.name}</div>
+                <div class="meta"><span class="ver">${r.version}</span><span class="date">${r.date}</span></div>
+            </div>`).join('');
+        const gridHtml = RA_REGULATIONS.map(r => `
+            <button class="ra-quick-item" data-code="${r.code}" data-name="${r.name}" style="display:block;">
+                <div style="font-weight:500;color:#38BDF8;">${r.code}</div>
+                <div style="font-size:0.72rem;color:#94A3B8;margin-top:4px;">${r.name}</div>
+            </button>`).join('');
+        area.innerHTML = `<div class="ra-reg-layout">
+            <div class="ra-reg-list">
+                <div class="ra-reg-search"><div class="box"><i class="fas fa-search" style="color:#5B6E8C"></i>
+                    <input type="text" id="raRegSearch" placeholder="搜索规章编号或名称..." value="${escapeHtml(RA.regSearch)}"></div></div>
+                <div class="ra-reg-items">${listHtml}</div>
+            </div>
+            <div class="ra-main" style="background:transparent;">
+                <div class="ra-panel-scroll">
+                    <div class="ra-empty">
+                        <i class="fas fa-scale-balanced big-icon"></i>
+                        <p class="lead">📜 规章制度模式</p>
+                        <p class="text-sm" style="margin-bottom:20px;">请提供具体规章编号或条款，我将为您精确检索和解读。</p>
+                        <div class="ra-card-grid" style="grid-template-columns:repeat(3,1fr);max-width:700px;margin:0 auto;">${gridHtml}</div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+        const searchInput = document.getElementById('raRegSearch');
+        searchInput.addEventListener('input', () => { RA.regSearch = searchInput.value; raRenderPanelArea();
+            const ni = document.getElementById('raRegSearch'); if (ni) { ni.focus(); ni.setSelectionRange(ni.value.length, ni.value.length); } });
+        area.querySelectorAll('.ra-reg-card').forEach(el => el.addEventListener('click', () => {
+            RA.regSelected = el.getAttribute('data-code');
+            const r = RA_REGULATIONS.find(x => x.code === RA.regSelected);
+            raSendMessage(`请详细解读${r.code}《${r.name}》的主要内容`);
+        }));
+        area.querySelectorAll('.ra-quick-item[data-code]').forEach(el => el.addEventListener('click', () =>
+            raSendMessage(`请解读${el.getAttribute('data-code')}《${el.getAttribute('data-name')}》的核心条款`)));
+    }
+
+    // ---- 智能排版面板（本地模拟）----
+    function raRenderTypesetPanel(area) {
+        const cards = RA_TEMPLATES.map(t => `
+            <div class="ra-opt-card ${RA.typesetTemplate === t.id ? 'active' : ''}" data-tpl="${t.id}">
+                <i class="fas ${t.icon}" style="color:${RA.typesetTemplate === t.id ? '#38BDF8' : '#94A3B8'}"></i>
+                <div class="opt-name" style="margin-top:8px;">${t.name}</div>
+                <div class="opt-desc">${t.desc}</div>
+            </div>`).join('');
+        const previewHtml = RA.typesetPreview ? `
+            <p class="ra-section-label" style="margin-top:16px;"><i class="fas fa-eye"></i> 排版预览</p>
+            <div class="ra-preview">${RA.typesetPreview}</div>` : '';
+        area.innerHTML = `<div class="ra-panel"><div class="ra-panel-scroll">
+            <p class="ra-section-label">选择排版模板</p>
+            <div class="ra-card-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">${cards}</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <button class="ra-ghost-btn" id="raTypesetUpload" style="height:30px;"><i class="fas fa-upload"></i> 上传文件</button>
+                <span style="font-size:0.72rem;color:#5B6E8C;">支持 .txt</span>
+                <input type="file" id="raTypesetFile" accept=".txt" style="display:none;">
+            </div>
+            <textarea id="raTypesetText" rows="6" placeholder="在此输入需要排版的内容..."
+                style="width:100%;padding:12px 16px;border-radius:16px;background:#0F172A;border:1px solid #2D3E5F;color:#E2E8F0;resize:none;font-family:inherit;font-size:0.85rem;">${escapeHtml(RA.typesetText)}</textarea>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+                <button class="btn-primary" id="raTypesetGo"><i class="fas fa-wand-magic-sparkles"></i> 智能排版</button>
+                ${RA.typesetPreview ? `<button class="ra-ghost-btn" id="raTypesetDownload" style="height:38px;"><i class="fas fa-download"></i> 下载</button>` : ''}
+            </div>
+            ${previewHtml}
+        </div></div>`;
+        const ta = document.getElementById('raTypesetText');
+        ta.addEventListener('input', () => { RA.typesetText = ta.value; });
+        area.querySelectorAll('.ra-opt-card').forEach(el => el.addEventListener('click', () => {
+            RA.typesetTemplate = el.getAttribute('data-tpl'); raRenderPanelArea(); }));
+        document.getElementById('raTypesetUpload').addEventListener('click', () => document.getElementById('raTypesetFile').click());
+        document.getElementById('raTypesetFile').addEventListener('change', (e) => {
+            const f = e.target.files[0]; if (!f) return;
+            const reader = new FileReader();
+            reader.onload = ev => { RA.typesetText = (ev.target.result || '').substring(0, 2000); raRenderPanelArea(); };
+            reader.readAsText(f); e.target.value = '';
+        });
+        document.getElementById('raTypesetGo').addEventListener('click', () => {
+            if (!RA.typesetText.trim()) { alert('请先输入内容或上传文件'); return; }
+            const tpl = RA_TEMPLATES.find(t => t.id === RA.typesetTemplate);
+            const paras = RA.typesetText.split('\n').map(p => `<p style="text-indent:2em;margin:10px 0;">${escapeHtml(p)}</p>`).join('');
+            RA.typesetPreview = `<div style="text-align:center;margin-bottom:30px;"><h1 style="font-size:22px;font-weight:bold;">${tpl.name}</h1><p style="font-size:12px;color:#666;margin-top:10px;">生成时间：${new Date().toLocaleString('zh-CN')}</p></div><div style="line-height:1.8;text-align:justify;">${paras}</div>`;
+            raRenderPanelArea();
+        });
+        const dl = document.getElementById('raTypesetDownload');
+        if (dl) dl.addEventListener('click', () => {
+            const blob = new Blob([RA.typesetPreview], { type: 'text/html' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `排版文档_${new Date().toISOString().slice(0,10)}.html`;
+            a.click(); URL.revokeObjectURL(a.href);
+        });
+    }
+
+    // ---- 辅助决策面板（本地模拟）----
+    function raRenderDecisionPanel(area) {
+        const dataCards = RA_DATA_SOURCES.map(d => `
+            <div class="ra-opt-card ${RA.decisionData === d.id ? 'active' : ''}" data-data="${d.id}">
+                <div style="display:flex;align-items:center;gap:8px;"><i class="fas ${d.icon}" style="color:${RA.decisionData === d.id ? '#38BDF8' : '#94A3B8'}"></i>
+                <span class="opt-name">${d.name}</span></div><div class="opt-desc">${d.desc}</div>
+            </div>`).join('');
+        const typeCards = RA_ANALYSIS_TYPES.map(t => `
+            <div class="ra-opt-card ${RA.decisionType === t.id ? 'active-purple' : ''}" data-type="${t.id}">
+                <div class="opt-name" style="color:${RA.decisionType === t.id ? '#A78BFA' : '#CBD5E1'}">${t.name}</div>
+                <div class="opt-desc">${t.desc}</div>
+            </div>`).join('');
+        area.innerHTML = `<div class="ra-panel"><div class="ra-panel-scroll">
+            <div class="ra-empty"><i class="fas fa-brain big-icon"></i><p class="lead">🧠 辅助决策模式</p>
+                <p class="text-sm">请选择数据源与分析类型，我将基于数据分析给出建议。</p></div>
+            <p class="ra-section-label">选择数据源</p>
+            <div class="ra-card-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:20px;">${dataCards}</div>
+            <p class="ra-section-label">选择分析类型</p>
+            <div class="ra-card-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:20px;">${typeCards}</div>
+            <div style="text-align:center;"><button class="btn-primary" id="raDecisionGo"><i class="fas fa-brain"></i> 开始智能分析</button></div>
+        </div></div>`;
+        area.querySelectorAll('.ra-opt-card[data-data]').forEach(el => el.addEventListener('click', () => {
+            RA.decisionData = el.getAttribute('data-data'); raRenderPanelArea(); }));
+        area.querySelectorAll('.ra-opt-card[data-type]').forEach(el => el.addEventListener('click', () => {
+            RA.decisionType = el.getAttribute('data-type'); raRenderPanelArea(); }));
+        document.getElementById('raDecisionGo').addEventListener('click', () => {
+            const dn = RA.decisionData ? RA_DATA_SOURCES.find(d => d.id === RA.decisionData).name : '当前数据';
+            const tn = RA.decisionType ? RA_ANALYSIS_TYPES.find(t => t.id === RA.decisionType).name : '综合分析';
+            const answer = `<b>🧠 ${tn}结果</b><br><br><b>📊 数据源：</b>${dn}<br><b>🔍 分析类型：</b>${tn}<br><br><b>📈 分析结果：</b><br>1. <b>数据趋势</b>：近期${dn}呈现稳定增长态势，环比上升12.5%<br>2. <b>关键指标</b>：核心KPI达成率为94.3%，符合预期目标<br>3. <b>风险识别</b>：发现2个潜在风险点，建议关注并及时处理<br>4. <b>优化建议</b>：建议加强数据监控频率，完善预警机制<br><br><b>💡 决策建议：</b>建议保持当前运营策略，并针对识别出的风险点制定应对措施。`;
+            const reasoning = `<div class="reasoning-step"><span class="step-label">📥 步骤1：</span>获取${dn}相关数据，进行清洗和预处理。</div><div class="reasoning-step"><span class="step-label">📊 步骤2：</span>应用${tn}模型，识别数据模式和趋势。</div><div class="reasoning-step"><span class="step-label">🎯 步骤3：</span>生成分析结论和决策建议。</div>`;
+            raSendMessage(`请对${dn}进行${tn}`, { answer, reasoning });
+        });
+    }
+
+    // ---- Tab / 对话管理 ----
+    function raChangeMode(mode) {
+        RA.currentMode = mode;
+        RA.isChatMode = false;
+        const conv = raCurrentConv();
+        if (conv) conv.mode = mode;
+        raRenderTabs(); raRenderHistory(); raRenderPanelArea();
+    }
+    function raNewConv() {
+        const id = Date.now();
+        RA.conversations.unshift({ id, title: '新对话', mode: RA.currentMode, messages: [] });
+        RA.currentConvId = id; RA.isChatMode = false;
+        raRenderHistory(); raRenderPanelArea();
+    }
+    function raSwitchConv(id) {
+        RA.currentConvId = id;
+        const conv = raCurrentConv();
+        if (conv) { RA.currentMode = conv.mode; RA.isChatMode = conv.messages.length > 0; }
+        raRenderTabs(); raRenderHistory(); raRenderPanelArea();
+    }
+    function raDeleteConv(id) {
+        if (RA.conversations.length <= 1) return;
+        RA.conversations = RA.conversations.filter(c => c.id !== id);
+        if (RA.currentConvId === id) {
+            RA.currentConvId = RA.conversations[0].id;
+            RA.isChatMode = RA.conversations[0].messages.length > 0;
+            RA.currentMode = RA.conversations[0].mode;
+        }
+        raRenderTabs(); raRenderHistory(); raRenderPanelArea();
+    }
+
+    // ---- 发送消息：custom 为本地模拟答案(排版/决策)，否则走 DeepSeek 后端 ----
+    async function raSendMessage(text, custom) {
+        RA.isChatMode = true;
+        let conv = raCurrentConv();
+        const isFirst = !conv || conv.messages.length === 0;
+        // 模式不一致时新建对话
+        if (!conv || (conv.messages.length > 0 && conv.mode !== RA.currentMode)) {
+            const id = Date.now();
+            conv = { id, title: text.slice(0, 20) + (text.length > 20 ? '...' : ''), mode: RA.currentMode, messages: [] };
+            RA.conversations.unshift(conv);
+            RA.currentConvId = id;
+        } else if (isFirst) {
+            conv.title = text.slice(0, 20) + (text.length > 20 ? '...' : '');
+        }
+
+        conv.messages.push({ role: 'user', content: escapeHtml(text), timestamp: '' });
+        const botMsg = { role: 'assistant', content: '', timestamp: '' };
+        conv.messages.push(botMsg);
+        raRenderHistory();
+        raRenderPanelArea();
+
+        if (custom) {
+            // 本地模拟答案，带打字机效果
+            botMsg.reasoning = custom.reasoning;
+            await raTypewriter(botMsg, custom.answer);
+            return;
+        }
+
+        // 走真实后端 RAG
+        botMsg.content = '<div class="ra-status"><span class="dot"></span>正在检索知识库...</div>';
+        raRenderPanelArea();
+        try {
+            const history = conv.messages
+                .filter(m => m.content && !(m.role === 'assistant' && m === botMsg))
+                .map(m => ({ role: m.role, content: stripHtml(m.content) }));
+            const resp = await fetch(CHAT_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: history }),
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            // 检索已回，切到"生成中"状态
+            botMsg.content = '<div class="ra-status"><span class="dot"></span>已检索到知识库内容，正在生成回答...</div>';
+            raRenderPanelArea();
+            const data = await resp.json();
+            botMsg.sources = data.sources || [];
+            let html = raTextToHtml(data.reply || '（无返回内容）');
+            if (!botMsg.sources.length) {
+                html = `<div style="font-size:0.72rem;color:#C8922E;margin-bottom:8px;"><i class="fas fa-circle-info"></i> 知识库中未检索到高相关内容，以下为模型综合回答，建议先上传相关文档。</div>` + html;
+            }
+            await raTypewriter(botMsg, html);
+        } catch (err) {
+            botMsg.content = `<span style="color:#FECACA;">请求失败：${escapeHtml(err.message)}。请确认后端已在 ${API_BASE} 启动。</span>`;
+            raRenderPanelArea();
+        }
+    }
+
+    // 纯文本转 HTML（换行 -> <br>），后端答案是纯文本
+    function raTextToHtml(t) { return escapeHtml(t).replace(/\n/g, '<br>'); }
+    // 去除 HTML 标签，发给后端时用纯文本
+    function stripHtml(html) { const d = document.createElement('div'); d.innerHTML = html; return d.textContent || d.innerText || ''; }
+
+    // 打字机效果：逐步把 html 写入消息并重渲染
+    function raTypewriter(botMsg, html) {
+        return new Promise(resolve => {
+            RA.streaming = true;
+            let i = 0;
+            const step = () => {
+                if (i < html.length) {
+                    const size = html[i] === '<' ? (html.indexOf('>', i) - i + 1) || 1 : (Math.random() > 0.6 ? 3 : 2);
+                    i = Math.min(html.length, i + size);
+                    botMsg.content = html.slice(0, i) + '<span class="ra-typing-cursor"></span>';
+                    const scroll = document.getElementById('raMsgScroll');
+                    if (scroll) {
+                        // 只更新最后一个气泡，避免整页重绘抖动
+                        const bubbles = scroll.querySelectorAll('.ra-bubble');
+                        const last = bubbles[bubbles.length - 1];
+                        if (last) { last.innerHTML = botMsg.content; raScrollChat(); }
+                        else { raRenderPanelArea(); }
+                    }
+                    setTimeout(step, 15);
+                } else {
+                    botMsg.content = html;
+                    RA.streaming = false;
+                    raRenderPanelArea();
+                    resolve();
+                }
+            };
+            // 首次确保聊天态已渲染
+            if (!document.getElementById('raMsgScroll')) raRenderPanelArea();
+            step();
+        });
+    }
+
+    function initRegulationAgent() {
+        RA.isChatMode = raCurrentConv() && raCurrentConv().messages.length > 0;
+        RA.currentMode = raCurrentConv() ? raCurrentConv().mode : 'rules';
+        raRenderTabs();
+        raRenderHistory();
+        raRenderPanelArea();
+        document.getElementById('raNewBtn')?.addEventListener('click', raNewConv);
+    }
+    
+    function renderEnvAgent() {
+        let html = `
+        <div class="card"><div class="card-header"><i class="fas fa-drone"></i> 环境感知智能体 · 三维净空监测与预警 <span class="tag">无人机/手机影像/点云比对</span></div>
+            <div class="flex-between"><div><button id="createFlightPlanBtn" class="btn-primary"><i class="fas fa-draw-polygon"></i> 创建航线规划</button> <button id="uploadPhoneImgBtn" class="btn-sm"><i class="fas fa-camera"></i> 手机影像上传</button></div><span class="tag">实时采集模拟</span></div>
+            <div class="mt-3"><h4>📡 最新采集记录</h4><ul id="collectionRecordList"><li>2026-06-10 14:20 无人机任务-ZK01: 采集56张影像，已重建点云</li><li>2026-06-09 11:05 手机上传(华东场) 估算障碍物高度12m</li></ul></div>
+            <div class="card mt-3" style="background:#030712;"><div class="card-header">🗺️ 三维点云地图 (基于航线数据生成)</div><div id="pointCloudContainer" style="height:280px; width:100%;" class="point-cloud-container"></div><img src="E:\\01中原AI院\\38-飞龙\\0.jpg"   style="width:1000px; height:400px;margin-top:-290px;"/><div class="flex-between mt-3"><span><i class="fas fa-chart-line"></i> 点云数量: 12.3k个点 | 空间分辨率0.3m</span><button id="refreshPointCloudBtn" class="btn-sm">刷新点云地图</button></div></div>
+            <div class="card"><div class="card-header">⚠️ 障碍物检测与超限风险预警 <span class="tag">净空标准对照</span></div>
+            <table class="data-table" id="obstacleTable"><thead><tr><th>坐标/标识</th><th>高度(m)</th><th>距离跑道(m)</th><th>限高(m)</th><th>超限状态</th><th>风险等级</th><th>历史新增</th></tr></thead><tbody id="obstacleTbody"></tbody></table>
+            <div id="manualLinkWarning" class="message-bubble mt-3" style="background:#331A1A; display:none;"><i class="fas fa-link"></i> <strong>手册联动整改提示：</strong> 检测到超限障碍物，依据CCAR-137部/机场净空标准，需修订《障碍物限制图》及《运行手册》第7章。 <button id="jumpToManualBtn" class="btn-sm">一键跳转手册编辑(模拟联动)</button></div>
+            </div>
+        </div>`;
+        return html;
+    }
+    
+    function initEnvAgentScripts() {
+        const pointDom = document.getElementById('pointCloudContainer');
+        if(pointDom) {
+            let chart = echarts.init(pointDom);
+            let data = [];
+            for (let i = 0; i < 800; i++) {
+                let x = (Math.random() - 0.5) * 80;
+                let y = (Math.random() - 0.5) * 60;
+                let z = Math.random() * 45 + 2;
+                data.push([x, y, z]);
+            }
+            chart.setOption({
+                grid3D: { viewControl: { autoRotate: false, distance: 70 }, light: { main: { intensity: 1.2 } } },
+                xAxis3D: { name: "东(m)" }, yAxis3D: { name: "北(m)" }, zAxis3D: { name: "高程(m)" },
+                series: [{ type: 'scatter3D', data: data, symbolSize: 2.5, itemStyle: { color: '#38BDF8', opacity: 0.8 } }]
+            });
+            window.point3dChart = chart;
+        }
+        const obstacles = [
+            { id:"A01", coord:"31°12'N,121°35'E", height:48, dist:320, limit:45, status:"超限", risk:"高", newAdded:"是" },
+            { id:"A02", coord:"31°14'N,121°36'E", height:22, dist:580, limit:35, status:"合规", risk:"低", newAdded:"否" },
+            { id:"A03", coord:"31°10'N,121°30'E", height:61, dist:210, limit:50, status:"超限", risk:"高", newAdded:"是(新增建筑)" },
+            { id:"A04", coord:"31°11'N,121°33'E", height:33, dist:470, limit:40, status:"合规", risk:"中", newAdded:"否" }
+        ];
+        const tbody = document.getElementById('obstacleTbody');
+        if(tbody) {
+            tbody.innerHTML = obstacles.map(obs => `
+                <tr><td>${obs.coord}</td><td>${obs.height}</td><td>${obs.dist}</td><td>${obs.limit}</td><td class="${obs.status === '超限' ? 'warning-tag' : ''}">${obs.status}</td><td>${obs.risk}</td><td>${obs.newAdded}</td></tr>
+            `).join('');
+            const hasOverLimit = obstacles.some(o => o.status === '超限' && o.newAdded.includes('是'));
+            const manualDiv = document.getElementById('manualLinkWarning');
+            if(hasOverLimit && manualDiv) manualDiv.style.display = 'block';
+        }
+        document.getElementById('jumpToManualBtn')?.addEventListener('click', () => {
+            alert("【联动智能体2】已跳转手册合规与排版界面，建议修订章节: 障碍物限制面、机场净空保护条款。");
+        });
+        document.getElementById('createFlightPlanBtn')?.addEventListener('click', () => {
+            const list = document.getElementById('collectionRecordList');
+            if(list) list.innerHTML += `<li>${new Date().toLocaleString()} 新航线规划“高原走廊”已创建，模拟采集影像，生成点云数据中...</li>`;
+            if(window.point3dChart) {
+                let newData = [];
+                for(let i=0;i<1200;i++) newData.push([(Math.random()-0.5)*90, (Math.random()-0.5)*70, Math.random()*55]);
+                window.point3dChart.setOption({ series: [{ data: newData }] });
+            }
+            alert("无人机航拍任务已提交，后台正在生成三维点云地图（模拟）。");
+        });
+        document.getElementById('uploadPhoneImgBtn')?.addEventListener('click', () => {
+            const newHeight = (Math.random() * 30 + 10).toFixed(1);
+            const list = document.getElementById('collectionRecordList');
+            if(list) list.innerHTML += `<li>📱 手机上传照片 (${new Date().toLocaleTimeString()}) 视觉算法估算障碍物高度 ${newHeight}m，距离参考点98m，已加入比对。</li>`;
+            alert(`视觉算法估算完毕：障碍物高度约${newHeight}米，距离112米，已与历史数据比对。\n若超限将触发预警。`);
+            const tbody2 = document.getElementById('obstacleTbody');
+            if(tbody2) tbody2.insertAdjacentHTML('beforeend', `<tr><td>手机估算点</td><td>${newHeight}</td><td>145</td><td>40</td><td class="warning-tag">超限</td><td>中</td><td>新增(影像识别)</td></tr>`);
+            const manualDiv = document.getElementById('manualLinkWarning');
+            if(manualDiv) manualDiv.style.display = 'block';
+        });
+        document.getElementById('refreshPointCloudBtn')?.addEventListener('click', () => {
+            if(window.point3dChart) {
+                let refreshData = [];
+                for(let i=0;i<1000;i++) refreshData.push([(Math.random()-0.5)*100, (Math.random()-0.5)*80, Math.random()*60]);
+                window.point3dChart.setOption({ series: [{ data: refreshData }] });
+                alert("三维点云地图已基于最新采集数据刷新 (模拟重建)。");
+            }
+        });
+    }
+    
+    function renderDataAgent() {
+        return `
+        <div class="card"><div class="card-header"><i class="fas fa-database"></i> 数据治理智能体 · 选择数据/智能治理</div>
+            <div><h4>1. 选择数据资产 &nbsp;&nbsp;<a  href="#"  style="color:blue;cursor:pointer">附件上传</a></h4>
+            <select id="dataSelectList" class="qa-input" style="width:100%;"><option value="flight_data">📊 通航飞行任务数据 (2026年Q2)</option><option value="maintain_log">🔧 航空器维修记录</option><option value="compliance_audit">📑 合规检查清单数据</option><option value="obstacle_record">🗻 历史障碍物监测数据</option></select>
+            </div>
+            <div class="mt-3"><h4>2. 提出治理要求</h4><textarea style="width:500px;" id="governanceRequirement" rows="3" class="qa-input" placeholder="例如：对飞行数据缺失值进行均值填充，删除重复记录，标准化时间字段；或对维修记录进行格式校验和纠错..."></textarea>
+            <div class="flex-between mt-3"><button id="submitGovernReqBtn" class="btn-primary"><i class="fas fa-magic"></i> 提交治理请求</button> <span class="tag">AI智能治理</span></div>
+            <div id="governanceResultArea" class="message-bubble mt-3" style="background:#0F172A;">✨ 等待治理请求，将自动展示标注、纠错、去重结果。</div>
+            </div>
+            <div class="card mt-3"><div class="card-header">📌 数据溯源示例 (治理日志)</div><div id="traceabilityDemo">选择数据并提交治理后，将展示流转路径与修改记录。</div></div>
+        </div>`;
+    }
+    
+    function initDataAgentScripts() {
+        document.getElementById('submitGovernReqBtn')?.addEventListener('click', () => {
+            const selectedData = document.getElementById('dataSelectList')?.options[document.getElementById('dataSelectList').selectedIndex]?.text;
+            const requirement = document.getElementById('governanceRequirement')?.value || "未输入具体需求，使用默认规则: 去重、缺失值填充。";
+            const resultDiv = document.getElementById('governanceResultArea');
+            if(resultDiv) {
+                resultDiv.innerHTML = `<i class="fas fa-check-circle"></i> 对 <strong>${selectedData}</strong> 启动治理任务，需求：“${requirement}”<br>
+                🤖 AI治理结果：<br>
+                - 自动标注异常记录 12 条<br>
+                - 纠错字段: 高度单位不一致(ft->m)已修正4处<br>
+                - 去重合并重复飞行计划记录 3条<br>
+                ✅ 人工复核建议: 通过一键确认。`;
+            }
+            const traceDiv = document.getElementById('traceabilityDemo');
+            if(traceDiv) traceDiv.innerHTML = `<i class="fas fa-code-branch"></i> 数据溯源: ${selectedData} 流转路径: 原始采集→治理引擎(AI标注/纠错)→数据质量复核→治理日志(2026-06-10 15:22 治理成功) `;
+        });
+    }
+    
+    function renderUserMgr() { return `<div class="card"><div class="card-header">用户管理</div><table class="data-table"><thead><tr><th>用户名</th><th>角色</th><th>部门</th></tr></thead><tbody><tr><td>admin</td><td>超级管理员</td><td>运控中心</td></tr><tr><td>inspector_li</td><td>合规审核员</td><td>安全监察部</td></tr><tr><td>pilot_zhang</td><td>飞行标准员</td><td>飞行部</td></tr></tbody></table></div>`;}
+    function renderPermMgr() { return `<div class="card"><div class="card-header">权限管理</div><div>角色: 领导驾驶舱/智能体平台/规章库权限矩阵</div></div>`;}
+    function renderLogMgr() { return `<div class="card"><div class="card-header">日志审计</div><div>2026-06-10 10:12 环境感知Agent调用三维重建</div></div>`;}
+    
+    const renderers = {
+        cockpit: renderCockpit, regulationAgent: renderRegulationAgent, envAgent: renderEnvAgent, dataAgent: renderDataAgent,
+        ruleLibrary: renderRuleLibrary, userMgr: renderUserMgr, permMgr: renderPermMgr, logMgr: renderLogMgr,
+    };
+    
+    function renderMenu(menuId) {
+        const renderFn = renderers[menuId];
+        if(renderFn) contentDiv.innerHTML = renderFn();
+        else contentDiv.innerHTML = '<div class="card">页面开发中</div>';
+        if(menuId === 'envAgent') initEnvAgentScripts();
+        if(menuId === 'dataAgent') initDataAgentScripts();
+        if(menuId === 'ruleLibrary') initRuleLibraryEvents();
+        if(menuId === 'regulationAgent') initRegulationAgent();
+    }
+    
+    function initMenuEvents() {
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+                const menu = item.getAttribute('data-menu');
+                renderMenu(menu);
+            });
+        });
+        renderMenu('cockpit');
+    }
+    initMenuEvents();
+
+    // ==================== 右侧 Agent 聊天面板逻辑 ====================
+    (function initChatPanel() {
+        // 后端接口已在脚本顶部全局定义（API_BASE / CHAT_API_URL 等）
+        const USE_STREAM = false;                   // 后端是否支持 SSE 流式返回
+
+        const panel = document.getElementById('chatPanel');
+        const overlay = document.getElementById('chatOverlay');
+        const toggleBtn = document.getElementById('chatToggleBtn');
+        const closeBtn = document.getElementById('chatCloseBtn');
+        const messagesEl = document.getElementById('chatMessages');
+        const inputEl = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('chatSendBtn');
+
+        // 多轮对话历史
+        const history = [];
+
+        function openPanel() {
+            panel.classList.add('open');
+            overlay.classList.add('open');
+            setTimeout(() => inputEl.focus(), 200);
+        }
+        function closePanel() {
+            panel.classList.remove('open');
+            overlay.classList.remove('open');
+        }
+        toggleBtn?.addEventListener('click', () => {
+            panel.classList.contains('open') ? closePanel() : openPanel();
+        });
+        closeBtn?.addEventListener('click', closePanel);
+        overlay?.addEventListener('click', closePanel);
+
+        // 自适应输入框高度
+        inputEl?.addEventListener('input', () => {
+            inputEl.style.height = 'auto';
+            inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+        });
+
+        function scrollToBottom() {
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        // 追加一条消息气泡，返回 bubble 元素以便更新内容
+        function appendMessage(role, text, opts) {
+            opts = opts || {};
+            const wrap = document.createElement('div');
+            wrap.className = 'chat-msg ' + (role === 'user' ? 'user' : 'bot');
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.innerHTML = role === 'user'
+                ? '<i class="fas fa-user"></i>'
+                : '<i class="fas fa-robot"></i>';
+            const bubble = document.createElement('div');
+            bubble.className = 'chat-bubble' + (opts.typing ? ' typing' : '');
+            bubble.textContent = text;
+            wrap.appendChild(avatar);
+            wrap.appendChild(bubble);
+            messagesEl.appendChild(wrap);
+            scrollToBottom();
+            return bubble;
+        }
+
+        // 欢迎语
+        appendMessage('bot', '您好，我是低空智航助手。可以就规章合规、航线规划、净空预警等问题向我提问。');
+
+        let sending = false;
+
+        async function sendMessage() {
+            const text = inputEl.value.trim();
+            if (!text || sending) return;
+
+            sending = true;
+            sendBtn.disabled = true;
+            appendMessage('user', text);
+            history.push({ role: 'user', content: text });
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+
+            const botBubble = appendMessage('bot', '正在思考...', { typing: true });
+
+            try {
+                if (USE_STREAM) {
+                    await streamResponse(botBubble);
+                } else {
+                    await normalResponse(botBubble);
+                }
+            } catch (err) {
+                botBubble.classList.remove('typing');
+                botBubble.textContent = '抱歉，请求出错：' + (err && err.message ? err.message : err);
+            } finally {
+                sending = false;
+                sendBtn.disabled = false;
+                scrollToBottom();
+            }
+        }
+
+        // 普通 JSON 返回模式
+        async function normalResponse(botBubble) {
+            const resp = await fetch(CHAT_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: history })
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            // 兼容多种返回结构
+            const reply = data.reply
+                || data.content
+                || data.message
+                || (data.choices && data.choices[0] && (data.choices[0].message?.content || data.choices[0].text))
+                || JSON.stringify(data);
+            botBubble.classList.remove('typing');
+            botBubble.textContent = reply;
+            // 展示引用来源
+            if (Array.isArray(data.sources) && data.sources.length) {
+                renderSources(botBubble, data.sources);
+            }
+            history.push({ role: 'assistant', content: reply });
+        }
+
+        // 在气泡内追加引用来源标签
+        function renderSources(bubble, sources) {
+            const box = document.createElement('div');
+            box.className = 'chat-sources';
+            const seen = new Set();
+            let html = '<i class="fas fa-quote-left"></i> 参考来源：';
+            sources.forEach(s => {
+                const name = s.filename || '未知';
+                if (seen.has(name)) return;
+                seen.add(name);
+                const score = (s.score != null) ? ` (${s.score})` : '';
+                html += `<span class="src-tag">${name}${score}</span>`;
+            });
+            box.innerHTML = html;
+            bubble.appendChild(box);
+        }
+
+        // SSE 流式返回模式（后端需返回 text/event-stream，每行 data: {...}）
+        async function streamResponse(botBubble) {
+            const resp = await fetch(CHAT_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: history, stream: true })
+            });
+            if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
+
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let full = '';
+            botBubble.classList.remove('typing');
+            botBubble.textContent = '';
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || !trimmed.startsWith('data:')) continue;
+                    const payload = trimmed.slice(5).trim();
+                    if (payload === '[DONE]') continue;
+                    let chunk = payload;
+                    try {
+                        const obj = JSON.parse(payload);
+                        chunk = obj.content
+                            || obj.delta
+                            || (obj.choices && obj.choices[0] && (obj.choices[0].delta?.content || obj.choices[0].text))
+                            || '';
+                    } catch (_) { /* 纯文本分片，直接使用 */ }
+                    full += chunk;
+                    botBubble.textContent = full;
+                    scrollToBottom();
+                }
+            }
+            history.push({ role: 'assistant', content: full });
+        }
+
+        sendBtn?.addEventListener('click', sendMessage);
+        inputEl?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    })();
+</script>
+</body>
+</html>

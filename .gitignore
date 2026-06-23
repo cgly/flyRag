@@ -1,0 +1,35 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# 虚拟环境（换机器会失效，必须排除）
+.venv/
+venv/
+env/
+
+# ---------- 密钥 / 环境变量 ----------
+.env
+*.env
+backend/.env
+
+# ---------- 运行期生成的数据 ----------
+# Chroma 向量库（由上传文档生成，不入库）
+backend/data/
+
+# 本地向量模型（约 95MB，由 download_model.py 下载）
+backend/models/
+
+# ---------- 大文件 / 样例数据 ----------
+*.rar
+*.zip
+凡人修仙传.txt
+智能体一所需数据/
+智能体一所需数据.rar
+
+# ---------- 系统 / 编辑器 ----------
+.DS_Store
+.idea/
+.vscode/
+*.swp
